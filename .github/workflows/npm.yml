@@ -21,8 +21,6 @@ jobs:
             # See https://github.com/aws/aws-sdk-js/issues/2929
             AWS_DEFAULT_REGION: us-east-1
             AWS_REGION: us-east-1
-            AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
-            AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
         steps:
             - name: Checkout
               uses: actions/checkout@v7
@@ -46,8 +44,18 @@ jobs:
               run: |
                   npm install --global npm@latest
                   npm ci
+            - name: Configure AWS credentials
+              if: github.event_name != 'pull_request'
+              uses: aws-actions/configure-aws-credentials@v4
+              with:
+                  role-to-assume: arn:aws:iam::915290536872:role/s3-upload-custom-resource-lambda-layer-deploy
+                  aws-region: us-east-1
             - name: Build and Test
+              if: github.event_name != 'pull_request'
               run: npm run build-and-test
+            - name: Build and Check
+              if: github.event_name == 'pull_request'
+              run: npm run build-and-check
             - name: Release
               if: startsWith(github.ref, 'refs/tags/v')
               run: npm run release
