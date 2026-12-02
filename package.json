@@ -39,7 +39,7 @@
         "@typescript-eslint/eslint-plugin": "^8.74.0",
         "@typescript-eslint/parser": "^8.72.1",
         "deepmerge": "^4.3.1",
-        "eslint": "^10.14.0",
+        "eslint": "^10.16.0",
         "jest": "^30.5.2",
         "jiti": "^2.7.0",
         "minimatch": "^11.0.9",
