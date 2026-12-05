@@ -1,4 +1,4 @@
-import { Minimatch } from "minimatch";
+import { Minimatch, MinimatchOptions } from "minimatch";
 import deepmerge from "deepmerge";
 import { PutObjectRequest } from "@aws-sdk/client-s3";
 import { z } from "zod";
@@ -38,6 +38,25 @@ const S3UploadConfigV1Schema = z
 
 type S3UploadConfigV1 = z.infer<typeof S3UploadConfigV1Schema>;
 
+/** Schema for a version 2 config */
+const S3UploadConfigV2Schema = z
+    .object({
+        version: z.literal(2),
+        files: z.record(z.string(), S3ObjectConfigSchema).optional(),
+        redirects: RedirectsSchema.optional(),
+        minimatch: z.record(z.string(), z.unknown()).optional(),
+    })
+    .strict();
+
+type S3UploadConfigV2 = z.infer<typeof S3UploadConfigV2Schema>;
+
+/** Internal parsed config shape shared by all supported versions */
+type ParsedConfig = {
+    files: Record<string, S3ObjectConfig>;
+    redirects: Record<string, string>;
+    minimatch: Record<string, unknown>;
+};
+
 /** Top-level key holding the config version */
 const VERSION_KEY = "version";
 
@@ -47,7 +66,7 @@ type ParsedS3UploadConfig = [Minimatch, S3ObjectConfig][];
 /** Parses an S3 upload config file and provides S3 configuration for individual files */
 class S3UploadConfig {
     private readonly parsedS3UploadConfig: ParsedS3UploadConfig;
-    private readonly redirects?: Record<string, string>;
+    private readonly redirects: Record<string, string>;
 
     /**
      * Parses a configuration for matching against files later
@@ -62,31 +81,42 @@ class S3UploadConfig {
 
         const config = S3UploadConfig.parse(fileJson);
 
-        if (config.redirects !== undefined) {
-            S3UploadConfig.validateRedirectPaths(config.redirects);
-        }
+        S3UploadConfig.validateRedirectPaths(config.redirects);
         this.redirects = config.redirects;
 
-        this.parsedS3UploadConfig = Object.entries(config.files ?? {}).map(([key, value]) => [
-            new Minimatch(key),
+        this.parsedS3UploadConfig = Object.entries(config.files).map(([key, value]) => [
+            new Minimatch(key, config.minimatch as MinimatchOptions),
             value,
         ]);
     }
 
     /**
-     * Parses the config as either version 0 or version 1 and returns it in
-     * the version 1 shape. A config with no "version" field is version 0,
+     * Parses the config, normalizes it, and returns the shared
+     * internal shape. A config with no "version" field is version 0,
      * so its keys are treated as file globs.
      */
-    private static parse(fileJson: object): S3UploadConfigV1 {
+    private static parse(fileJson: object): ParsedConfig {
         const version = (fileJson as Record<string, unknown>)[VERSION_KEY];
 
         if (version === undefined) {
             const files: S3UploadConfigV0 = S3UploadConfigV0Schema.parse(fileJson);
-            return { version: 1, files };
+            return { files, redirects: {}, minimatch: {} };
         }
         if (version === 1) {
-            return S3UploadConfigV1Schema.parse(fileJson);
+            const config: S3UploadConfigV1 = S3UploadConfigV1Schema.parse(fileJson);
+            return {
+                files: config.files ?? {},
+                redirects: config.redirects ?? {},
+                minimatch: {},
+            };
+        }
+        if (version === 2) {
+            const config: S3UploadConfigV2 = S3UploadConfigV2Schema.parse(fileJson);
+            return {
+                files: config.files ?? {},
+                redirects: config.redirects ?? {},
+                minimatch: config.minimatch ?? {},
+            };
         }
         throw new Error(`Unsupported config version: ${JSON.stringify(version)}`);
     }
@@ -111,7 +141,7 @@ class S3UploadConfig {
      * key to redirect target. These have no corresponding file; the handler
      * creates each as an empty object with a WebsiteRedirectLocation.
      */
-    public getRedirects(): Record<string, string> | undefined {
+    public getRedirects(): Record<string, string> {
         return this.redirects;
     }
 

@@ -130,13 +130,15 @@ You can additionally configure the S3 objects you upload by providing a file wit
 
 ### Versions
 
-The config file has a top-level, integer `version` field. The current version is 1. A config with no `version` field is implicitly version 0.
+The config file has a top-level, integer `version` field. The current version is 2. A config with no `version` field is implicitly version 0.
+
+Version 2 is an object with four top-level keys: `version`, `files`, `redirects`, and `minimatch`. `files` and `redirects` work as in version 1. `minimatch` is an object of [Minimatch options](https://github.com/isaacs/minimatch#options) passed to Minimatch when matching `files` globs; for example, `"minimatch": { "dot": true }` lets `**/*.txt` match files under dot-directories such as `.well-known/`.
 
 Version 1 is an object with three top-level keys: `version`, `files`, and `redirects`. `files` maps glob-based patterns (using [Minimatch](https://github.com/isaacs/minimatch)) to configuration to set on the S3 objects. If multiple globs are matched for a given key, they are merged in a non-deterministic order so be careful trying to override values. The supported fields are `metadata`, `contentType`, `cacheControl`, `contentDisposition`, and `websiteRedirectLocation`. If unspecified, the default `contentType` is defaulted by S3 to `application/octet-stream`. Set `websiteRedirectLocation` to a URL or path to have S3 serve the object as a redirect to that location.
 
 `redirects` declares redirect objects that have no corresponding file, mapping an explicit object key to its redirect target. Each redirect path must be an explicit path, not a glob, and must not match any uploaded file; otherwise the deployment fails. Each redirect is created as an empty object with its `WebsiteRedirectLocation` set.
 
-Version 0 is the original flat format: the whole JSON object is the `files` map. A config is either version 0 or version 1, and each is parsed and validated on its own terms.
+Version 0 is the original flat format: the whole JSON object is the `files` map. A config is version 0, 1, or 2, and each is parsed and validated on its own terms.
 
 Here is an example version 1 `.s3uploadconfig.json` that will make all HTML files vended by S3 pass `text/html` as their `Content-Type` HTTP header if retrieved via CloudFront or S3 static website hosting. It also marks all Unix-style hidden files as hidden in their metadata, serves PDFs under `files/` as downloads, and redirects `old-page` to `/new-page` without needing an `old-page` file.
 
