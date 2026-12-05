@@ -87,11 +87,11 @@ describe("S3UploadConfig", () => {
 
     describe("redirects", () => {
         test("no redirects section", () => {
-            expect(newS3UploadConfig({}).getRedirects()).toBeUndefined();
+            expect(newS3UploadConfig({}).getRedirects()).toStrictEqual({});
             expect(
                 newS3UploadConfig({ "file.txt": { contentType: "text/plain" } }).getRedirects(),
-            ).toBeUndefined();
-            expect(newS3UploadConfig({ version: 1 }).getRedirects()).toBeUndefined();
+            ).toStrictEqual({});
+            expect(newS3UploadConfig({ version: 1 }).getRedirects()).toStrictEqual({});
         });
 
         test("redirects are returned", () => {
@@ -146,7 +146,7 @@ describe("S3UploadConfig", () => {
             expect(config.getS3ParamsForKey("file.txt")).toStrictEqual({
                 ContentType: "text/plain",
             });
-            expect(config.getRedirects()).toBeUndefined();
+            expect(config.getRedirects()).toStrictEqual({});
         });
 
         test("explicit version 0 is rejected", () => {
@@ -193,7 +193,7 @@ describe("S3UploadConfig", () => {
         test("version 1 with only a version field is empty", () => {
             const config = newS3UploadConfig({ version: 1 });
             expect(config.getS3ParamsForKey("file.txt")).toStrictEqual({});
-            expect(config.getRedirects()).toBeUndefined();
+            expect(config.getRedirects()).toStrictEqual({});
         });
 
         test("version 1 files entries still support websiteRedirectLocation", () => {
@@ -208,9 +208,81 @@ describe("S3UploadConfig", () => {
             });
         });
 
+        test("version 2 minimatch options apply to file globs", () => {
+            const config = newS3UploadConfig({
+                version: 2,
+                minimatch: { dot: true },
+                files: {
+                    "**/*.txt": { contentType: "text/plain" },
+                },
+                redirects: { rsvp: "/#rsvp" },
+            });
+            expect(config.getS3ParamsForKey(".well-known/mta-sts.txt")).toStrictEqual({
+                ContentType: "text/plain",
+            });
+            expect(config.getRedirects()).toStrictEqual({ rsvp: "/#rsvp" });
+        });
+
+        test("version 2 without minimatch options keeps default matching", () => {
+            const config = newS3UploadConfig({
+                version: 2,
+                files: {
+                    "**/*.txt": { contentType: "text/plain" },
+                },
+            });
+            expect(config.getS3ParamsForKey(".well-known/mta-sts.txt")).toStrictEqual({});
+        });
+
+        test("minimatch options are version 2 only", () => {
+            expect(() =>
+                newS3UploadConfig({
+                    version: 1,
+                    minimatch: { dot: true },
+                    files: {},
+                }),
+            ).toThrow("Unrecognized key");
+        });
+
+        test("minimatch options are opaque", () => {
+            const config = newS3UploadConfig({
+                version: 2,
+                minimatch: { unknownOption: true },
+                files: {
+                    "file.txt": { contentType: "text/plain" },
+                },
+            });
+            expect(config.getS3ParamsForKey("file.txt")).toStrictEqual({
+                ContentType: "text/plain",
+            });
+        });
+
+        test("non-object minimatch options are rejected", () => {
+            expect(() =>
+                newS3UploadConfig({
+                    version: 2,
+                    minimatch: "dot",
+                    files: {},
+                }),
+            ).toThrow();
+            expect(() =>
+                newS3UploadConfig({
+                    version: 2,
+                    minimatch: [],
+                    files: {},
+                }),
+            ).toThrow();
+            expect(() =>
+                newS3UploadConfig({
+                    version: 2,
+                    minimatch: null,
+                    files: {},
+                }),
+            ).toThrow();
+        });
+
         test("unknown version is rejected", () => {
-            expect(() => newS3UploadConfig({ version: 2, files: {} })).toThrow(
-                "Unsupported config version: 2",
+            expect(() => newS3UploadConfig({ version: 999, files: {} })).toThrow(
+                "Unsupported config version: 999",
             );
             expect(() => newS3UploadConfig({ version: "1", files: {} })).toThrow(
                 'Unsupported config version: "1"',
