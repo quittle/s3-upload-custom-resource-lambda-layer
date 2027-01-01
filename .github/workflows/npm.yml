@@ -46,7 +46,7 @@ jobs:
                   npm ci
             - name: Configure AWS credentials
               if: github.event_name != 'pull_request'
-              uses: aws-actions/configure-aws-credentials@v4
+              uses: aws-actions/configure-aws-credentials@v6
               with:
                   role-to-assume: arn:aws:iam::915290536872:role/s3-upload-custom-resource-lambda-layer-deploy
                   aws-region: us-east-1
