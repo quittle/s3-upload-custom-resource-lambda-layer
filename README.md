@@ -2,11 +2,9 @@
 
 This project builds an [AWS Lambda Layer](https://docs.aws.amazon.com/lambda/latest/dg/configuration-layers.html) to deploy files to S3 buckets as part of a CloudFormation deployment. Using [AWS SAM](https://docs.aws.amazon.com/serverless-application-model/latest/developerguide/what-is-sam.html), you can use a Lambda function and a [CloudFormation Custom Resource](https://docs.aws.amazon.com/AWSCloudFormation/latest/UserGuide/template-custom-resources.html) to upload files to your S3 bucket. All the deployment logic is baked into the layer provided by this project so the only things needed from the consumer is the files, the generated Lambda function, and the permissions to deploy to the bucket. Here is a minimal example of how to use it.
 
-This project used to recommend taking a dependency on a layer exposed by this project's AWS account. This has numerous issues including security concerns from consumers and difficulty exposing the latest version of the layer. Going forward, this project will release the layer as a zip file available in each release of the project.
+Consume this project through the npm package (or the layer zip attached to each GitHub release) and deploy the layer in your own AWS account as shown below. The layer is not publicly deployed from this project's AWS account.
 
 ## Example CloudFormation Template
-
-**Preferred method of consumption**
 
 ```yaml
 AWSTemplateFormatVersion: "2010-09-09"
@@ -27,41 +25,6 @@ Resources:
         Type: AWS::Serverless::Function
         Properties:
             Layers: [!Ref S3UploadLambdaLayer]
-            CodeUri:
-                local/path/to/assets # This is a local path to a folder of files you want to deploy,
-                # either your build or source directory, depending on how your
-                # site is configured.
-            Handler:
-                s3-upload-custom-resource.handler # This is fixed and references a file provided by
-                # this project and available in the Lambda layer.
-            Runtime: nodejs22.x
-            Policies:
-                - S3CrudPolicy:
-                      BucketName: !Ref WebsiteBucket
-    DeployWebsite:
-        Type: Custom::UploadFilesToS3
-        Properties:
-            ServiceToken: !GetAtt S3UploadLambda.Arn
-            BucketName: !Ref WebsiteBucket
-            ContentVersion: !Ref DeploymentContentVersion
-```
-
-**Legacy method of consumption**
-
-```yaml
-AWSTemplateFormatVersion: "2010-09-09"
-Transform: AWS::Serverless-2016-10-31
-Parameters:
-    DeploymentContentVersion:
-        Type: String
-        Description: This can be any unique string that identifies the files you are deploying.
-Resources:
-    WebsiteBucket:
-        Type: AWS::S3::Bucket
-    S3UploadLambda:
-        Type: AWS::Serverless::Function
-        Properties:
-            Layers: [arn:aws:lambda:us-east-1:915290536872:layer:S3UploadCustomResource:5]
             CodeUri:
                 local/path/to/assets # This is a local path to a folder of files you want to deploy,
                 # either your build or source directory, depending on how your
@@ -181,7 +144,7 @@ Other targets of interest
 - `unit-test` - Runs the unit test suite
 - `integration-test` - Runs the integration test suite (requires AWS credentials)
 - `test` - Runs all tests
-- `release` - This deploys to the production stack. **Do not run manually.**
+- `release` - Builds and packages the layer zip for the npm and GitHub releases. **Do not run manually.**
 - `check` - Runs static analysis and tests
 - `prettier-fix` - Automatically fixes Prettier issues
 - `lint-fix` - Automatically fixes ESLint issues
